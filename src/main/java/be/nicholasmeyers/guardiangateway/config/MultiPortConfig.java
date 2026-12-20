@@ -13,6 +13,8 @@ import org.springframework.http.server.reactive.ReactorHttpHandlerAdapter;
 import reactor.netty.DisposableServer;
 import reactor.netty.http.server.HttpServer;
 
+import java.time.Duration;
+
 @Configuration
 public class MultiPortConfig {
 
@@ -35,8 +37,8 @@ public class MultiPortConfig {
         return factory;
     }
 
-    public void startHttpsServer() {
-        if (httpsServer != null) return;
+    public synchronized void startHttpsServer() {
+        if (isHttpsServerRunning()) return;
 
         log.info("Starting HTTPS server on port 443...");
 
@@ -50,6 +52,17 @@ public class MultiPortConfig {
                 })
                 .handle(new ReactorHttpHandlerAdapter(httpHandler))
                 .bindNow();
+    }
 
+    public synchronized void stopHttpsServer() {
+        if (!isHttpsServerRunning()) return;
+
+        log.info("Stopping HTTPS server on port 443...");
+        httpsServer.disposeNow(Duration.ofSeconds(10));
+        httpsServer = null;
+    }
+
+    public synchronized boolean isHttpsServerRunning() {
+        return httpsServer != null && !httpsServer.isDisposed();
     }
 }

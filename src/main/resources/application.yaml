@@ -26,6 +26,11 @@ spring:
 
 access-log:
   topic: ${ACCESS_LOG_TOPIC:access_logs}
+  kafka-health:
+    # Port 443 only accepts traffic while Kafka is reachable; it closes after failure-threshold failed checks in a row.
+    interval: ${ACCESS_LOG_KAFKA_HEALTH_INTERVAL:PT10S}
+    timeout: ${ACCESS_LOG_KAFKA_HEALTH_TIMEOUT:PT3S}
+    failure-threshold: ${ACCESS_LOG_KAFKA_HEALTH_FAILURE_THRESHOLD:3}
 
 directory:
   certificates-path: ${CERTIFICATES_PATH}
