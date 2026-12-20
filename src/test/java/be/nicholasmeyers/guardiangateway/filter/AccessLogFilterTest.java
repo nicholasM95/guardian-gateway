@@ -18,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,7 +52,7 @@ class AccessLogFilterTest {
     }
 
     @Test
-    void publishesOneJsonMessageKeyedByHost() {
+    void publishesOneJsonMessageWithUniqueKey() {
         when(kafkaTemplate.send(anyString(), anyString(), anyString()))
                 .thenAnswer(invocation -> CompletableFuture.completedFuture(sendResult(
                         invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2))));
@@ -59,8 +60,10 @@ class AccessLogFilterTest {
 
         filter.filter(exchange, chain).block(TIMEOUT);
 
+        ArgumentCaptor<String> key = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
-        verify(kafkaTemplate, times(1)).send(eq(TOPIC), eq("example.com"), payload.capture());
+        verify(kafkaTemplate, times(1)).send(eq(TOPIC), key.capture(), payload.capture());
+        assertThatCode(() -> UUID.fromString(key.getValue())).doesNotThrowAnyException();
 
         Map<String, Object> logEntry = jsonMapper.readValue(payload.getValue(), new TypeReference<>() {});
         assertThat(logEntry.keySet()).containsExactlyInAnyOrder(
@@ -84,7 +87,21 @@ class AccessLogFilterTest {
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("broker down")));
 
         assertThatCode(() -> filter.filter(exchange(), chain).block(TIMEOUT)).doesNotThrowAnyException();
-        verify(kafkaTemplate, times(1)).send(eq(TOPIC), eq("example.com"), anyString());
+        verify(kafkaTemplate, times(1)).send(eq(TOPIC), anyString(), anyString());
+    }
+
+    @Test
+    void usesADifferentKeyForEveryRequest() {
+        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+                .thenAnswer(invocation -> CompletableFuture.completedFuture(sendResult(
+                        invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2))));
+
+        filter.filter(exchange(), chain).block(TIMEOUT);
+        filter.filter(exchange(), chain).block(TIMEOUT);
+
+        ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
+        verify(kafkaTemplate, times(2)).send(eq(TOPIC), keys.capture(), anyString());
+        assertThat(keys.getAllValues()).doesNotHaveDuplicates();
     }
 
     @Test
