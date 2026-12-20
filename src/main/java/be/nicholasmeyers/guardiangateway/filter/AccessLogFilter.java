@@ -86,6 +86,16 @@ public class AccessLogFilter implements WebFilter {
     }
 
     private String getClientIp(ServerWebExchange exchange) {
+        if (log.isDebugEnabled()) {
+            log.debug("Client IP sources for {} {}: remoteAddress={}, localAddress={}, X-Forwarded-For={}, Forwarded={}, X-Real-IP={}",
+                    exchange.getRequest().getMethod(),
+                    exchange.getRequest().getURI(),
+                    exchange.getRequest().getRemoteAddress(),
+                    exchange.getRequest().getLocalAddress(),
+                    exchange.getRequest().getHeaders().get("X-Forwarded-For"),
+                    exchange.getRequest().getHeaders().get("Forwarded"),
+                    exchange.getRequest().getHeaders().get("X-Real-IP"));
+        }
         String xForwardedFor = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
         if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
             log.debug("X-Forwarded-For header found: {}", xForwardedFor);
