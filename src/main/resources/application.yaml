@@ -12,6 +12,21 @@ spring:
             ssl:
               use-insecure-trust-manager: true
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:192.168.10.145:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: 1
+      properties:
+        linger.ms: 5
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+
+access-log:
+  topic: ${ACCESS_LOG_TOPIC:access_logs}
+
 directory:
   certificates-path: ${CERTIFICATES_PATH}
   reload-interval: ${CERTIFICATES_RELOAD_INTERVAL:PT30S}
