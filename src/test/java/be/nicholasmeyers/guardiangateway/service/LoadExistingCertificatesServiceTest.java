@@ -61,6 +61,9 @@ class LoadExistingCertificatesServiceTest {
                 .host("127.0.0.1")
                 .port(0)
                 .doOnChannelInit((observer, channel, remoteAddress) -> channel.pipeline().addFirst(new SniHandler(registry)))
+                // Reactor Netty disables auto-read until a handler subscribes to the inbound data;
+                // without one the ClientHello is never read and SniHandler times out.
+                .handle((inbound, _) -> inbound.receive().then())
                 .bindNow();
     }
 
