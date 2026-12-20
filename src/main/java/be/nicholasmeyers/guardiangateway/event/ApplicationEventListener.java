@@ -6,8 +6,6 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-import javax.net.ssl.SSLException;
-
 @Component
 public class ApplicationEventListener {
 
@@ -26,11 +24,6 @@ public class ApplicationEventListener {
 
     @EventListener(LoadExistingCertificatesDoneEvent.class)
     public void handleLoadExistingCertificatesDoneEvent() {
-        multiPortConfig.updateSslContext();
-        try {
-            multiPortConfig.startHttpsServer();
-        } catch (SSLException e) {
-            throw new RuntimeException(e);
-        }
+        multiPortConfig.startHttpsServer();
     }
 }
