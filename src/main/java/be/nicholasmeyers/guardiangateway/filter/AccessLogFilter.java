@@ -12,7 +12,7 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -25,14 +25,14 @@ public class AccessLogFilter implements WebFilter {
 
     private static final Logger log = LoggerFactory.getLogger(AccessLogFilter.class);
     private final KafkaTemplate<String, String> kafkaTemplate;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final String topic;
 
     public AccessLogFilter(KafkaTemplate<String, String> kafkaTemplate,
-                           ObjectMapper objectMapper,
+                           JsonMapper jsonMapper,
                            @Value("${access-log.topic}") String topic) {
         this.kafkaTemplate = kafkaTemplate;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.topic = topic;
     }
 
@@ -73,7 +73,7 @@ public class AccessLogFilter implements WebFilter {
                     }
                     logEntry.put("request_status", requestStatus);
 
-                    return Mono.fromCallable(() -> objectMapper.writeValueAsString(logEntry))
+                    return Mono.fromCallable(() -> jsonMapper.writeValueAsString(logEntry))
                             .flatMap(json -> Mono.fromFuture(kafkaTemplate.send(topic, host, json)))
                             .doOnSuccess(result -> log.info("Successfully published access log to topic '{}' (partition: {}, offset: {})",
                                     topic, result.getRecordMetadata().partition(), result.getRecordMetadata().offset()))

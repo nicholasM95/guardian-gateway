@@ -13,7 +13,7 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
-import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
@@ -34,7 +34,7 @@ class AccessLogFilterTest {
     private static final String TOPIC = "access_logs";
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
 
-    private final ObjectMapper objectMapper = JsonMapper.builder().build();
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final WebFilterChain chain = exchange -> {
         exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
         return Mono.empty();
@@ -47,7 +47,7 @@ class AccessLogFilterTest {
     @SuppressWarnings("unchecked")
     void setUp() {
         kafkaTemplate = mock(KafkaTemplate.class);
-        filter = new AccessLogFilter(kafkaTemplate, objectMapper, TOPIC);
+        filter = new AccessLogFilter(kafkaTemplate, jsonMapper, TOPIC);
     }
 
     @Test
@@ -62,7 +62,7 @@ class AccessLogFilterTest {
         ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
         verify(kafkaTemplate, times(1)).send(eq(TOPIC), eq("example.com"), payload.capture());
 
-        Map<?, ?> logEntry = objectMapper.readValue(payload.getValue(), Map.class);
+        Map<String, Object> logEntry = jsonMapper.readValue(payload.getValue(), new TypeReference<>() {});
         assertThat(logEntry.keySet()).containsExactlyInAnyOrder(
                 "timestamp", "method", "path", "schema", "port", "client_ip", "status_code",
                 "duration_ms", "user_agent", "host", "request_status");
