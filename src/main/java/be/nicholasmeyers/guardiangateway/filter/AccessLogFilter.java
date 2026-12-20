@@ -2,15 +2,17 @@ package be.nicholasmeyers.guardiangateway.filter;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
-import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import reactor.core.scheduler.Schedulers;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -22,10 +24,16 @@ import java.util.Map;
 public class AccessLogFilter implements WebFilter {
 
     private static final Logger log = LoggerFactory.getLogger(AccessLogFilter.class);
-    private final ReactiveStringRedisTemplate redisTemplate;
+    private final KafkaTemplate<String, String> kafkaTemplate;
+    private final ObjectMapper objectMapper;
+    private final String topic;
 
-    public AccessLogFilter(ReactiveStringRedisTemplate redisTemplate) {
-        this.redisTemplate = redisTemplate;
+    public AccessLogFilter(KafkaTemplate<String, String> kafkaTemplate,
+                           ObjectMapper objectMapper,
+                           @Value("${access-log.topic}") String topic) {
+        this.kafkaTemplate = kafkaTemplate;
+        this.objectMapper = objectMapper;
+        this.topic = topic;
     }
 
     @Override
@@ -54,11 +62,10 @@ public class AccessLogFilter implements WebFilter {
 
                     logEntry.put("user_agent", exchange.getRequest().getHeaders().getFirst("User-Agent") != null
                             ? exchange.getRequest().getHeaders().getFirst("User-Agent") : "N/A");
-                    logEntry.put("host", exchange.getRequest().getHeaders().getFirst("Host") != null
-                            ? exchange.getRequest().getHeaders().getFirst("Host") : "N/A");
+                    String host = exchange.getRequest().getHeaders().getFirst("Host") != null
+                            ? exchange.getRequest().getHeaders().getFirst("Host") : "N/A";
+                    logEntry.put("host", host);
                     String requestStatus = (String) exchange.getAttributes().get("status");
-                    int statusCode = exchange.getResponse().getStatusCode() != null
-                            ? exchange.getResponse().getStatusCode().value() : 0;
 
                     if (requestStatus == null || requestStatus.isEmpty()) {
                         log.error("Missing request status");
@@ -66,9 +73,12 @@ public class AccessLogFilter implements WebFilter {
                     }
                     logEntry.put("request_status", requestStatus);
 
-                    return redisTemplate.opsForStream().add("access_logs", logEntry)
-                            .doOnSuccess(recordId -> log.info("Successfully added log entry to stream with ID: {}", recordId.getValue()))
-                            .doOnError(e -> log.error("Failed to add log entry to Redis stream 'access_logs': {}", e.getMessage(), e))
+                    return Mono.fromCallable(() -> objectMapper.writeValueAsString(logEntry))
+                            .flatMap(json -> Mono.fromFuture(kafkaTemplate.send(topic, host, json)))
+                            .doOnSuccess(result -> log.info("Successfully published access log to topic '{}' (partition: {}, offset: {})",
+                                    topic, result.getRecordMetadata().partition(), result.getRecordMetadata().offset()))
+                            .doOnError(e -> log.error("Failed to publish access log to Kafka topic '{}': {}", topic, e.getMessage(), e))
+                            .onErrorComplete()
                             .then()
                             .subscribeOn(Schedulers.boundedElastic());
                 }));
