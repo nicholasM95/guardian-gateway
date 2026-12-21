@@ -68,7 +68,7 @@ class AccessLogFilterTest {
         Map<String, Object> logEntry = jsonMapper.readValue(payload.getValue(), new TypeReference<>() {});
         assertThat(logEntry.keySet()).containsExactlyInAnyOrder(
                 "timestamp", "method", "path", "schema", "port", "client_ip", "status_code",
-                "duration_ms", "user_agent", "host", "request_status");
+                "duration_ms", "user_agent", "host", "request_status", "blocked_by");
         assertThat(logEntry.values()).allSatisfy(value -> assertThat(value).isInstanceOf(String.class));
         assertThat(logEntry.get("method")).isEqualTo("GET");
         assertThat(logEntry.get("path")).isEqualTo("/some/path");
@@ -79,6 +79,25 @@ class AccessLogFilterTest {
         assertThat(logEntry.get("user_agent")).isEqualTo("test-agent");
         assertThat(logEntry.get("host")).isEqualTo("example.com");
         assertThat(logEntry.get("request_status")).isEqualTo("BLOCKED");
+        assertThat(logEntry.get("blocked_by")).isEqualTo("IP_HOST");
+    }
+
+    @Test
+    void omitsBlockedByWhenRequestIsAllowed() {
+        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
+                .thenAnswer(invocation -> CompletableFuture.completedFuture(sendResult(
+                        invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2))));
+        MockServerWebExchange exchange = exchange();
+        exchange.getAttributes().put("status", "ALLOWED");
+        exchange.getAttributes().remove("blocked_by");
+
+        filter.filter(exchange, chain).block(TIMEOUT);
+
+        ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
+        verify(kafkaTemplate).send(eq(TOPIC), anyString(), payload.capture());
+        Map<String, Object> logEntry = jsonMapper.readValue(payload.getValue(), new TypeReference<>() {});
+        assertThat(logEntry.get("request_status")).isEqualTo("ALLOWED");
+        assertThat(logEntry).doesNotContainKey("blocked_by");
     }
 
     @Test
@@ -119,6 +138,7 @@ class AccessLogFilterTest {
                 .header("User-Agent", "test-agent")
                 .header("X-Forwarded-For", "10.0.0.1, 10.0.0.2"));
         exchange.getAttributes().put("status", "BLOCKED");
+        exchange.getAttributes().put("blocked_by", "IP_HOST");
         return exchange;
     }
 

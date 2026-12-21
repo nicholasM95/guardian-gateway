@@ -31,6 +31,7 @@ public class HostRequiredRule {
                 log.info("host {} is invalid", host);
                 exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
                 exchange.getAttributes().put("status", "BLOCKED");
+                exchange.getAttributes().put("blocked_by", "HOST_REQUIRED");
                 return exchange.getResponse().setComplete();
             }
             exchange.getAttributes().put("status", "ALLOWED");

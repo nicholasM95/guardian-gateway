@@ -25,12 +25,14 @@ public class SecurityConfig {
                         .authenticationEntryPoint((exchange, ex) -> {
                             log.info("Blocked request from {}", exchange.getRequest().getRemoteAddress());
                             exchange.getAttributes().put("status", "BLOCKED");
+                            exchange.getAttributes().put("blocked_by", "IP_HOST");
                             exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
                             return exchange.getResponse().setComplete();
                         })
                         .accessDeniedHandler((exchange, denied) -> {
                             log.info("Blocked request from {}", exchange.getRequest().getRemoteAddress());
                             exchange.getAttributes().put("status", "BLOCKED");
+                            exchange.getAttributes().put("blocked_by", "IP_HOST");
                             exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
                             return exchange.getResponse().setComplete();
                         })

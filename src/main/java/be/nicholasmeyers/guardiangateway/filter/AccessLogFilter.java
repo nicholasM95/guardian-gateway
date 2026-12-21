@@ -74,6 +74,11 @@ public class AccessLogFilter implements WebFilter {
                     }
                     logEntry.put("request_status", requestStatus);
 
+                    String blockedBy = (String) exchange.getAttributes().get("blocked_by");
+                    if (blockedBy != null) {
+                        logEntry.put("blocked_by", blockedBy);
+                    }
+
                     return Mono.fromCallable(() -> jsonMapper.writeValueAsString(logEntry))
                             .flatMap(json -> Mono.fromFuture(kafkaTemplate.send(topic, UUID.randomUUID().toString(), json)))
                             .doOnSuccess(result -> log.info("Successfully published access log to topic '{}' (key: {}, partition: {}, offset: {})",
