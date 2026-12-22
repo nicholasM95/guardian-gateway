@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.HttpClient;
 
@@ -39,7 +40,11 @@ public class CertController {
     }
 
     @GetMapping("/{token}")
-    public Mono<String> getChallenge(@RequestHeader Map<String, String> headers, @PathVariable String token) {
+    public Mono<String> getChallenge(@RequestHeader Map<String, String> headers, @PathVariable String token,
+                                     ServerWebExchange exchange) {
+        // Challenges bypass the gateway routes and their rules, so the access log status is set here.
+        exchange.getAttributes().put("status", "ALLOWED");
+
         Optional<String> host = Optional.ofNullable(headers.get("host"));
         log.info("Challenge requested for token: {}", token);
         log.info("Headers: {}", headers);
