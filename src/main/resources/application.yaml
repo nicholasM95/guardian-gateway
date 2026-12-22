@@ -35,3 +35,16 @@ access-log:
 directory:
   certificates-path: ${CERTIFICATES_PATH}
   reload-interval: ${CERTIFICATES_RELOAD_INTERVAL:PT30S}
+
+blocklist:
+  spamhaus:
+    enabled: ${SPAMHAUS_ENABLED:true}
+    url: https://www.spamhaus.org/drop
+    # Spamhaus asks not to download the list more than once per hour.
+    refresh-interval: ${SPAMHAUS_REFRESH_INTERVAL:PT12H}
+  abuseipdb:
+    url: https://api.abuseipdb.com/api/v2/blacklist
+    # Without a key the AbuseIPDB rule blocks nothing.
+    api-key: ${ABUSEIPDB_API_KEY:}
+    # A free account can download the list 5 times per day; every restart also counts as a download.
+    refresh-interval: ${ABUSEIPDB_REFRESH_INTERVAL:PT6H}

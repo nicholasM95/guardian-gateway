@@ -51,6 +51,8 @@ class FirewallRejectedHandlerTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("directory.certificates-path", certificatesDir::toString);
+        registry.add("blocklist.spamhaus.enabled", () -> "false");
+        registry.add("blocklist.abuseipdb.api-key", () -> "");
         registry.add("spring.kafka.bootstrap-servers", () -> "localhost:9092");
     }
 

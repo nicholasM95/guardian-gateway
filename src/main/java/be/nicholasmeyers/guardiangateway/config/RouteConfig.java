@@ -1,7 +1,9 @@
 package be.nicholasmeyers.guardiangateway.config;
 
+import be.nicholasmeyers.guardiangateway.security.rule.AbuseIpDbRule;
 import be.nicholasmeyers.guardiangateway.security.rule.HostRequiredRule;
 import be.nicholasmeyers.guardiangateway.security.rule.LocalClientRule;
+import be.nicholasmeyers.guardiangateway.security.rule.SpamhausRule;
 import be.nicholasmeyers.guardiangateway.security.rule.UserAgentRequiredRule;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
@@ -15,13 +17,19 @@ public class RouteConfig {
 
     private final HostRequiredRule hostRequiredRule;
     private final LocalClientRule localClientRule;
+    private final SpamhausRule spamhausRule;
+    private final AbuseIpDbRule abuseIpDbRule;
     private final UserAgentRequiredRule userAgentRequiredRule;
 
     public RouteConfig(HostRequiredRule hostRequiredRule,
                        LocalClientRule localClientRule,
+                       SpamhausRule spamhausRule,
+                       AbuseIpDbRule abuseIpDbRule,
                        UserAgentRequiredRule userAgentRequiredRule) {
         this.hostRequiredRule = hostRequiredRule;
         this.localClientRule = localClientRule;
+        this.spamhausRule = spamhausRule;
+        this.abuseIpDbRule = abuseIpDbRule;
         this.userAgentRequiredRule = userAgentRequiredRule;
     }
 
@@ -38,6 +46,8 @@ public class RouteConfig {
                                 .addRequestHeader("X-Forwarded-Host", config.getHost())
                                 .filter(hostRequiredRule.hostRequiredFilter())
                                 .filter(localClientRule.localClientFilter())
+                                .filter(spamhausRule.spamhausFilter())
+                                .filter(abuseIpDbRule.abuseIpDbFilter())
                                 .filter(userAgentRequiredRule.userAgentRequiredFilter())
                         )
                         .uri(config.getService()));
@@ -47,6 +57,8 @@ public class RouteConfig {
                         .filters(f -> f
                                 .filter(hostRequiredRule.hostRequiredFilter())
                                 .filter(localClientRule.localClientFilter())
+                                .filter(spamhausRule.spamhausFilter())
+                                .filter(abuseIpDbRule.abuseIpDbFilter())
                                 .filter(userAgentRequiredRule.userAgentRequiredFilter())
                                 .redirect(301, config.getService()))
                         .uri("no://op"));
